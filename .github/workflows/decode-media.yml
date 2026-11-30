@@ -1,0 +1,38 @@
+name: Decode base64 media
+
+on:
+  push:
+    paths:
+      - "**/*.mp4.b64"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode .mp4.b64 files to MP4
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mapfile -t files < <(find . -type f -name '*.mp4.b64' | sort)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No .mp4.b64 files found"
+            exit 0
+          fi
+          for f in "${files[@]}"; do
+            out="${f%.b64}"
+            base64 -d "$f" > "$out"
+            echo "Decoded $f -> $out ($(wc -c < "$out") bytes)"
+            git add "$out"
+          done
+          if git diff --cached --quiet; then
+            echo "No MP4 changes to commit"
+            exit 0
+          fi
+          git commit -m "Decode base64 media to MP4"
+          git push
